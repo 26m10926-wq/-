@@ -1,0 +1,1166 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>네모의 여정 · 2D 스킬 배틀 RPG</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      font-family: -apple-system, BlinkMacSystemFont, "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+      background: linear-gradient(180deg, #dff3ff 0%, #eaf9f0 100%);
+      color: #162436;
+      overflow: hidden;
+    }
+
+    /* 인증 화면 */
+    #authScreen {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: linear-gradient(180deg, #cceeff 0%, #e7f8ee 100%);
+      z-index: 50;
+    }
+    .auth-card {
+      width: 100%;
+      max-width: 430px;
+      background: rgba(255, 255, 255, 0.95);
+      border: 2px solid #9fd5ff;
+      border-radius: 22px;
+      padding: 28px 26px;
+      box-shadow: 0 18px 40px rgba(24, 72, 120, 0.14);
+    }
+    .badge {
+      display: inline-block;
+      background: #e3f3ff;
+      color: #1263a8;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 5px 11px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+    }
+    .auth-title {
+      font-size: 28px;
+      font-weight: 800;
+      margin-bottom: 8px;
+      color: #10243e;
+    }
+    .auth-desc {
+      font-size: 13px;
+      line-height: 1.5;
+      color: #4b617a;
+      margin-bottom: 18px;
+    }
+    .tab-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .tab-btn {
+      padding: 11px;
+      border-radius: 12px;
+      border: 1.5px solid #90caff;
+      background: #f5faff;
+      color: #165996;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      background: #0b84e8;
+      border-color: #0b84e8;
+      color: #fff;
+    }
+    .field-group { margin-bottom: 13px; }
+    .field-label {
+      display: block;
+      font-size: 13px;
+      font-weight: 700;
+      margin-bottom: 6px;
+      color: #243b55;
+    }
+    .field-input {
+      width: 100%;
+      padding: 11px 13px;
+      border-radius: 11px;
+      border: 1.5px solid #c5d9ec;
+      font-size: 14px;
+      outline: none;
+    }
+    .field-input:focus { border-color: #0b84e8; }
+    .auth-actions {
+      display: grid;
+      grid-template-columns: 1.5fr 1fr;
+      gap: 10px;
+      margin-top: 16px;
+    }
+    .btn-primary {
+      padding: 12px;
+      border: none;
+      border-radius: 12px;
+      background: #0b84e8;
+      color: #fff;
+      font-size: 14px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .btn-primary:hover { background: #086ec2; }
+    .btn-guest {
+      padding: 12px;
+      border: 1.5px solid #9ab4cc;
+      border-radius: 12px;
+      background: #eef4f9;
+      color: #203750;
+      font-size: 14px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .btn-guest:hover { background: #e1ebf3; }
+    .auth-msg {
+      margin-top: 10px;
+      min-height: 18px;
+      font-size: 12px;
+      font-weight: 700;
+      color: #c62828;
+    }
+
+    /* 게임 화면 */
+    #gameRoot {
+      display: none;
+      width: 100%;
+      height: 100%;
+      position: relative;
+      flex-direction: column;
+    }
+    #topBar {
+      height: 54px;
+      background: rgba(255, 255, 255, 0.92);
+      border-bottom: 2px solid #b8def8;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 16px;
+      z-index: 10;
+      gap: 10px;
+    }
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      font-size: 13px;
+      font-weight: 700;
+    }
+    .hud-pill {
+      background: #eef7ff;
+      border: 1px solid #b6dcf8;
+      padding: 5px 10px;
+      border-radius: 999px;
+      color: #13395c;
+    }
+    .hud-pill.hp { background: #ffecec; border-color: #f5b7b7; color: #9c1c1c; }
+    .hud-pill.mp { background: #e8f1ff; border-color: #b4cdfc; color: #16489e; }
+    .hud-pill.gold { background: #fff8e1; border-color: #f2d379; color: #8a5a00; }
+    .small-btn {
+      padding: 6px 11px;
+      border-radius: 9px;
+      border: 1px solid #9ab9d4;
+      background: #f5f9fd;
+      color: #19344e;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .small-btn:hover { background: #e6f0f9; }
+
+    #playArea {
+      position: relative;
+      flex: 1;
+      width: 100%;
+      overflow: hidden;
+    }
+    #worldCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      background: #8fd38b;
+    }
+
+    #guideBox {
+      position: absolute;
+      left: 14px;
+      bottom: 14px;
+      background: rgba(255, 255, 255, 0.92);
+      border: 1.5px solid #9cccf0;
+      border-radius: 14px;
+      padding: 10px 14px;
+      font-size: 12px;
+      line-height: 1.55;
+      color: #1b3550;
+      box-shadow: 0 8px 20px rgba(16, 48, 82, 0.12);
+      z-index: 8;
+    }
+    #toastBox {
+      position: absolute;
+      top: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(16, 36, 62, 0.9);
+      color: #fff;
+      padding: 9px 18px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+      z-index: 20;
+    }
+    #toastBox.show { opacity: 1; }
+
+    /* 모달(상점/스킬상점/왕국) */
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(10, 24, 42, 0.55);
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      z-index: 30;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-card {
+      width: 100%;
+      max-width: 480px;
+      background: #fff;
+      border-radius: 20px;
+      padding: 22px;
+      border: 2px solid #9fd3f8;
+      box-shadow: 0 20px 45px rgba(0, 0, 0, 0.22);
+    }
+    .modal-title { font-size: 20px; font-weight: 800; margin-bottom: 8px; }
+    .modal-desc { font-size: 13px; color: #48607a; margin-bottom: 14px; line-height: 1.5; }
+    .item-list { display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px; }
+    .item-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px;
+      border-radius: 12px;
+      background: #f4f9ff;
+      border: 1px solid #cce3f7;
+    }
+
+    /* 전체 대결 화면 (좌 파랑 / 우 빨강 반반 분할) */
+    #battleOverlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      flex-direction: column;
+      background: #0f172a;
+    }
+    #battleOverlay.active {
+      display: flex;
+    }
+    .battle-split {
+      position: relative;
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      width: 100%;
+      height: 100%;
+    }
+    .side-blue {
+      background: linear-gradient(160deg, #1d70e8 0%, #0d3f9c 100%);
+      color: #ffffff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      position: relative;
+      border-right: 4px solid rgba(255, 255, 255, 0.45);
+    }
+    .side-red {
+      background: linear-gradient(160deg, #e53935 0%, #8e1414 100%);
+      color: #ffffff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      position: relative;
+    }
+    .vs-badge {
+      position: absolute;
+      top: 26px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #ffffff;
+      color: #10243e;
+      font-weight: 900;
+      font-size: 18px;
+      padding: 7px 18px;
+      border-radius: 999px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+      z-index: 45;
+    }
+    .fighter-box {
+      width: 96px;
+      height: 96px;
+      border-radius: 24px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 46px;
+      font-weight: 900;
+      margin-bottom: 14px;
+      box-shadow: 0 12px 26px rgba(0, 0, 0, 0.28);
+    }
+    .fighter-blue {
+      background: rgba(255, 255, 255, 0.2);
+      border: 3px solid #b8dcff;
+    }
+    .fighter-red {
+      background: rgba(255, 255, 255, 0.2);
+      border: 3px solid #ffc2c2;
+    }
+    .fighter-name {
+      font-size: 22px;
+      font-weight: 800;
+      margin-bottom: 8px;
+      text-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+    }
+    .fighter-stats {
+      font-size: 14px;
+      font-weight: 700;
+      background: rgba(0, 0, 0, 0.25);
+      padding: 8px 14px;
+      border-radius: 12px;
+      margin-bottom: 14px;
+    }
+    .battle-controls {
+      background: rgba(15, 23, 42, 0.95);
+      border-top: 2px solid rgba(255, 255, 255, 0.2);
+      padding: 16px 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      z-index: 46;
+    }
+    .battle-log {
+      color: #f8fafc;
+      font-size: 14px;
+      font-weight: 700;
+      min-height: 22px;
+    }
+    .skill-buttons {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .skill-btn {
+      padding: 11px 16px;
+      border-radius: 12px;
+      border: none;
+      font-size: 14px;
+      font-weight: 800;
+      cursor: pointer;
+      background: #38bdf8;
+      color: #082032;
+    }
+    .skill-btn:hover:not(:disabled) { background: #7dd3fc; }
+    .skill-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .skill-btn.special {
+      background: #facc15;
+      color: #291d00;
+    }
+    .skill-btn.run {
+      background: #e2e8f0;
+      color: #1e293b;
+    }
+
+    /* 2초 승리 화면 */
+    #victoryScreen {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      background: rgba(8, 28, 66, 0.86);
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      color: #fff;
+      text-align: center;
+    }
+    #victoryScreen.show {
+      display: flex;
+    }
+    .victory-title {
+      font-size: 64px;
+      font-weight: 900;
+      color: #fde047;
+      text-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
+      margin-bottom: 12px;
+      animation: popIn 0.28s ease-out;
+    }
+    .victory-sub {
+      font-size: 18px;
+      font-weight: 700;
+      color: #dbeafe;
+    }
+    @keyframes popIn {
+      0% { transform: scale(0.75); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+  </style>
+</head>
+<body>
+  <!-- 인증 화면 -->
+  <section id="authScreen">
+    <div class="auth-card">
+      <span class="badge">낮 탐험 · 2D 스킬 배틀 RPG · 1반 ~ 20반 마을</span>
+      <h1 class="auth-title">네모의 여정</h1>
+      <p class="auth-desc">
+        이메일과 비밀번호로 계정을 만들고, 언제든 이어서 플레이하세요.<br />
+        주소 설정: choikyuho.wold/10261026
+      </p>
+
+      <div class="tab-row">
+        <button id="loginTabBtn" class="tab-btn active" type="button" onclick="window.NemoApp.switchAuthTab('login')">로그인</button>
+        <button id="registerTabBtn" class="tab-btn" type="button" onclick="window.NemoApp.switchAuthTab('register')">회원가입</button>
+      </div>
+
+      <div class="field-group">
+        <label class="field-label" for="authEmail">이메일</label>
+        <input id="authEmail" class="field-input" type="email" placeholder="player@example.com" />
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="authPassword">비밀번호</label>
+        <input id="authPassword" class="field-input" type="password" placeholder="비밀번호를 입력하세요" />
+      </div>
+
+      <div class="auth-actions">
+        <button id="submitAuthBtn" class="btn-primary" type="button" onclick="window.NemoApp.submitAuth()">로그인하기</button>
+        <button id="guestBtn" class="btn-guest" type="button" onclick="window.NemoApp.startGuest()">게스트 체험</button>
+      </div>
+      <div id="authMsg" class="auth-msg"></div>
+    </div>
+  </section>
+
+  <!-- 게임 본체 -->
+  <section id="gameRoot">
+    <header id="topBar">
+      <div class="hud-group">
+        <span class="hud-pill" id="hudUser">플레이어: -</span>
+        <span class="hud-pill hp" id="hudHp">HP: 100/100</span>
+        <span class="hud-pill mp" id="hudMp">MP: 50/50</span>
+        <span class="hud-pill gold" id="hudGold">골드: 200G</span>
+        <span class="hud-pill" id="hudWins">승리: 0회</span>
+      </div>
+      <div class="hud-group">
+        <button class="small-btn" type="button" onclick="window.NemoApp.toggleSound()" id="soundBtn">소리: ON</button>
+        <button class="small-btn" type="button" onclick="window.NemoApp.openQuickBattle()">주변 적과 대결</button>
+        <button class="small-btn" type="button" onclick="window.NemoApp.logout()">로그아웃</button>
+      </div>
+    </header>
+
+    <div id="playArea">
+      <canvas id="worldCanvas"></canvas>
+      <div id="toastBox"></div>
+      <div id="guideBox">
+        <strong>조작 안내</strong> · 이동: <strong>WASD</strong> 또는 <strong>방향키</strong> · 상호작용/대화/입장: <strong>Space</strong> 또는 <strong>Enter</strong><br />
+        • <strong>상점 / 스킬 상점 / 왕국</strong> 문 앞(노란 발판)에서 Space/Enter<br />
+        • 필드 위 <strong>붉은 몬스터</strong>나 <strong>왕국 장군</strong>에게 다가가거나 Space로 대결 시작!
+      </div>
+    </div>
+  </section>
+
+  <!-- 상점/스킬상점/왕국 모달 -->
+  <div id="shopModal" class="modal-backdrop">
+    <div class="modal-card">
+      <h2 class="modal-title" id="modalTitle">상점</h2>
+      <p class="modal-desc" id="modalDesc"></p>
+      <div class="item-list" id="modalItems"></div>
+      <div style="text-align: right;">
+        <button class="btn-guest" type="button" onclick="window.NemoApp.closeModal()">닫기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 전면 대결 화면: 왼쪽 파랑 / 오른쪽 빨강 반반 분할 -->
+  <div id="battleOverlay">
+    <div class="vs-badge">VS 대결</div>
+    <div class="battle-split">
+      <div class="side-blue">
+        <div class="fighter-box fighter-blue">■</div>
+        <div class="fighter-name" id="battlePlayerName">네모 (내 팀)</div>
+        <div class="fighter-stats" id="battlePlayerStats">HP 100/100 · MP 50/50 · ATK 22</div>
+        <div style="font-size: 13px; opacity: 0.9;">블루 진영 · 나의 전열</div>
+      </div>
+      <div class="side-red">
+        <div class="fighter-box fighter-red" id="battleEnemyIcon">👾</div>
+        <div class="fighter-name" id="battleEnemyName">상대 팀</div>
+        <div class="fighter-stats" id="battleEnemyStats">HP 80/80 · ATK 14</div>
+        <div style="font-size: 13px; opacity: 0.9;">레드 진영 · 상대 진영</div>
+      </div>
+    </div>
+    <div class="battle-controls">
+      <div class="battle-log" id="battleLog">대결이 시작되었습니다! 행동을 선택하세요.</div>
+      <div class="skill-buttons" id="battleButtons"></div>
+    </div>
+  </div>
+
+  <!-- 승리 시 2초 동안 표시되는 화면 -->
+  <div id="victoryScreen">
+    <div class="victory-title">승리!</div>
+    <div class="victory-sub" id="victorySub">HP · MP가 모두 회복되었습니다! 잠시 후 플레이 화면으로 돌아갑니다.</div>
+  </div>
+
+  <script>
+    (function () {
+      const MAP_SIZE = 100;
+      const TILE_SIZE = 44;
+
+      const STORAGE_USERS_KEY = "nemo_journey_users_v2";
+      const STORAGE_SESSION_KEY = "nemo_journey_session_v2";
+
+      let authMode = "login";
+      let soundEnabled = true;
+      let audioCtx = null;
+
+      let state = {
+        user: null,
+        isGuest: false,
+        x: 16,
+        y: 16,
+        hp: 100,
+        maxHp: 100,
+        mp: 50,
+        maxMp: 50,
+        atk: 22,
+        gold: 200,
+        wins: 0,
+        hasFlameSlash: false,
+        inBattle: false,
+        isVictoryPause: false,
+        enemy: null,
+        playerTurn: true
+      };
+
+      const buildings = [
+        { id: "store", name: "마을 상점", x: 12, y: 10, w: 6, h: 4, doorX: 15, doorY: 14, color: "#5cb8ff" },
+        { id: "skill_shop", name: "스킬 상점", x: 24, y: 10, w: 6, h: 4, doorX: 27, doorY: 14, color: "#9b7bff" },
+        { id: "kingdom", name: "왕국 성문", x: 42, y: 8, w: 8, h: 5, doorX: 46, doorY: 13, color: "#f6c244" }
+      ];
+
+      const entities = [
+        { id: "gen1", type: "general", name: "왕국 근위대장 카일", x: 44, y: 15, hp: 110, maxHp: 110, atk: 16, rewardGold: 90, icon: "🛡️" },
+        { id: "gen2", type: "general", name: "왕국 총사령관 레온", x: 48, y: 15, hp: 140, maxHp: 140, atk: 20, rewardGold: 130, icon: "⚔️" },
+        { id: "mob1", type: "enemy", name: "초원 슬라임", x: 20, y: 20, hp: 65, maxHp: 65, atk: 12, rewardGold: 45, icon: "🟢" },
+        { id: "mob2", type: "enemy", name: "붉은 들개", x: 32, y: 19, hp: 85, maxHp: 85, atk: 15, rewardGold: 65, icon: "🐺" },
+        { id: "mob3", type: "enemy", name: "숲속 골렘", x: 37, y: 26, hp: 120, maxHp: 120, atk: 18, rewardGold: 95, icon: "🪨" }
+      ];
+
+      const trees = [];
+      const treeSet = new Set();
+      function isProtectedTile(tx, ty) {
+        if (Math.abs(tx - 16) <= 3 && Math.abs(ty - 16) <= 3) return true;
+        for (const b of buildings) {
+          if (tx >= b.x - 1 && tx <= b.x + b.w && ty >= b.y - 1 && ty <= b.y + b.h + 1) return true;
+          if (Math.abs(tx - b.doorX) <= 1 && Math.abs(ty - b.doorY) <= 1) return true;
+        }
+        for (const e of entities) {
+          if (Math.abs(tx - e.x) <= 1 && Math.abs(ty - e.y) <= 1) return true;
+        }
+        return false;
+      }
+
+      for (let y = 2; y < MAP_SIZE - 2; y++) {
+        for (let x = 2; x < MAP_SIZE - 2; x++) {
+          if (isProtectedTile(x, y)) continue;
+          const hash = ((x * 73856093) ^ (y * 19349663)) >>> 0;
+          if (hash % 19 === 0) {
+            trees.push({ x, y, scale: 0.85 + (hash % 4) * 0.08 });
+            treeSet.add(x + "," + y);
+          }
+        }
+      }
+
+      function playSfx(type) {
+        if (!soundEnabled) return;
+        try {
+          if (!audioCtx) {
+            const AudioContext = window.AudioContext || window.webkitAudioContext;
+            audioCtx = new AudioContext();
+          }
+          if (audioCtx.state === "suspended") audioCtx.resume();
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          const now = audioCtx.currentTime;
+          if (type === "hit") {
+            osc.type = "square";
+            osc.frequency.setValueAtTime(240, now);
+            osc.frequency.exponentialRampToValueAtTime(90, now + 0.12);
+            gain.gain.setValueAtTime(0.08, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+            osc.connect(gain); gain.connect(audioCtx.destination);
+            osc.start(now); osc.stop(now + 0.13);
+          } else if (type === "win") {
+            osc.type = "triangle";
+            osc.frequency.setValueAtTime(440, now);
+            osc.frequency.setValueAtTime(554.37, now + 0.1);
+            osc.frequency.setValueAtTime(659.25, now + 0.2);
+            gain.gain.setValueAtTime(0.11, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+            osc.connect(gain); gain.connect(audioCtx.destination);
+            osc.start(now); osc.stop(now + 0.46);
+          } else {
+            osc.type = "sine";
+            osc.frequency.setValueAtTime(520, now);
+            gain.gain.setValueAtTime(0.06, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+            osc.connect(gain); gain.connect(audioCtx.destination);
+            osc.start(now); osc.stop(now + 0.09);
+          }
+        } catch (e) {}
+      }
+
+      function showToast(msg) {
+        const box = document.getElementById("toastBox");
+        box.textContent = msg;
+        box.classList.add("show");
+        clearTimeout(showToast._timer);
+        showToast._timer = setTimeout(() => box.classList.remove("show"), 2000);
+      }
+
+      function loadUsers() {
+        try {
+          return JSON.parse(localStorage.getItem(STORAGE_USERS_KEY) || "{}");
+        } catch (e) {
+          return {};
+        }
+      }
+
+      function saveUsers(users) {
+        try {
+          localStorage.setItem(STORAGE_USERS_KEY, JSON.stringify(users));
+        } catch (e) {}
+      }
+
+      function persistProgress() {
+        if (!state.user || state.isGuest) return;
+        const users = loadUsers();
+        if (users[state.user]) {
+          users[state.user].progress = {
+            x: state.x,
+            y: state.y,
+            hp: state.hp,
+            maxHp: state.maxHp,
+            mp: state.mp,
+            maxMp: state.maxMp,
+            atk: state.atk,
+            gold: state.gold,
+            wins: state.wins,
+            hasFlameSlash: state.hasFlameSlash
+          };
+          saveUsers(users);
+        }
+      }
+
+      function enterGame(username, isGuest, savedProgress) {
+        state = {
+          user: username,
+          isGuest: isGuest,
+          x: savedProgress && typeof savedProgress.x === "number" ? savedProgress.x : 16,
+          y: savedProgress && typeof savedProgress.y === "number" ? savedProgress.y : 16,
+          hp: savedProgress && typeof savedProgress.hp === "number" ? savedProgress.hp : 100,
+          maxHp: savedProgress && typeof savedProgress.maxHp === "number" ? savedProgress.maxHp : 100,
+          mp: savedProgress && typeof savedProgress.mp === "number" ? savedProgress.mp : 50,
+          maxMp: savedProgress && typeof savedProgress.maxMp === "number" ? savedProgress.maxMp : 50,
+          atk: savedProgress && typeof savedProgress.atk === "number" ? savedProgress.atk : 22,
+          gold: savedProgress && typeof savedProgress.gold === "number" ? savedProgress.gold : 200,
+          wins: savedProgress && typeof savedProgress.wins === "number" ? savedProgress.wins : 0,
+          hasFlameSlash: Boolean(savedProgress && savedProgress.hasFlameSlash),
+          inBattle: false,
+          isVictoryPause: false,
+          enemy: null,
+          playerTurn: true
+        };
+
+        document.getElementById("authScreen").style.display = "none";
+        document.getElementById("gameRoot").style.display = "flex";
+        updateHud();
+        resizeCanvas();
+        playSfx("click");
+        showToast(username + "님, 환영합니다!");
+      }
+
+      function updateHud() {
+        document.getElementById("hudUser").textContent = "플레이어: " + (state.user || "게스트");
+        document.getElementById("hudHp").textContent = "HP: " + state.hp + "/" + state.maxHp;
+        document.getElementById("hudMp").textContent = "MP: " + state.mp + "/" + state.maxMp;
+        document.getElementById("hudGold").textContent = "골드: " + state.gold + "G";
+        document.getElementById("hudWins").textContent = "승리: " + state.wins + "회";
+      }
+
+      function isBlockedTile(tx, ty) {
+        if (tx < 0 || ty < 0 || tx >= MAP_SIZE || ty >= MAP_SIZE) return true;
+        if (treeSet.has(tx + "," + ty)) return true;
+        for (const b of buildings) {
+          if (tx >= b.x && tx < b.x + b.w && ty >= b.y && ty < b.y + b.h) {
+            return true;
+          }
+        }
+        return false;
+      }
+
+      function moveBy(dx, dy) {
+        if (state.inBattle || state.isVictoryPause) return;
+        if (document.getElementById("shopModal").classList.contains("open")) return;
+
+        const nx = state.x + dx;
+        const ny = state.y + dy;
+        if (isBlockedTile(nx, ny)) return;
+
+        state.x = nx;
+        state.y = ny;
+        playSfx("click");
+
+        const hitEntity = entities.find(e => e.x === state.x && e.y === state.y);
+        if (hitEntity) {
+          startBattle(hitEntity);
+          return;
+        }
+        persistProgress();
+      }
+
+      function interact() {
+        if (state.inBattle || state.isVictoryPause) return;
+        if (document.getElementById("shopModal").classList.contains("open")) return;
+
+        for (const b of buildings) {
+          const distToDoor = Math.abs(state.x - b.doorX) + Math.abs(state.y - b.doorY);
+          if (distToDoor <= 1) {
+            openBuildingModal(b);
+            return;
+          }
+        }
+
+        for (const e of entities) {
+          const dist = Math.abs(state.x - e.x) + Math.abs(state.y - e.y);
+          if (dist <= 1) {
+            startBattle(e);
+            return;
+          }
+        }
+
+        showToast("근처에 문이나 상대가 없습니다.");
+      }
+
+      function openBuildingModal(building) {
+        const modal = document.getElementById("shopModal");
+        const title = document.getElementById("modalTitle");
+        const desc = document.getElementById("modalDesc");
+        const list = document.getElementById("modalItems");
+        list.innerHTML = "";
+
+        title.textContent = building.name;
+        if (building.id === "store") {
+          desc.textContent = "보유 골드: " + state.gold + "G · 체력/마나 포션과 장비를 구매할 수 있습니다.";
+          addShopItem(list, "활력 포션 (HP +50, MP +25)", 40, () => {
+            state.hp = Math.min(state.maxHp, state.hp + 50);
+            state.mp = Math.min(state.maxMp, state.mp + 25);
+            showToast("HP와 MP가 회복되었습니다!");
+          });
+          addShopItem(list, "강철 검 (공격력 +8)", 120, () => {
+            state.atk += 8;
+            showToast("공격력이 8 증가했습니다!");
+          });
+        } else if (building.id === "skill_shop") {
+          desc.textContent = "보유 골드: " + state.gold + "G · 전투에서 쓸 수 있는 스킬을 배웁니다.";
+          addShopItem(list, state.hasFlameSlash ? "화염 베기 (습득 완료)" : "화염 베기 스킬 (MP 15 소모, 강한 피해)", 100, () => {
+            if (state.hasFlameSlash) {
+              showToast("이미 배운 스킬입니다.");
+              return false;
+            }
+            state.hasFlameSlash = true;
+            showToast("화염 베기 스킬을 배웠습니다!");
+          });
+        } else {
+          desc.textContent = "왕국 정문 앞에는 근위대장과 총사령관이 대기 중입니다. 언제든 대결을 신청하세요!";
+          const row = document.createElement("div");
+          row.className = "item-row";
+          row.innerHTML = "<div><strong>총사령관 레온과 즉시 대결</strong><div style='font-size:12px;color:#526982'>승리 시 HP/MP 전체 회복 + 130G</div></div>";
+          const btn = document.createElement("button");
+          btn.className = "btn-primary";
+          btn.textContent = "대결하기";
+          btn.onclick = () => {
+            closeModal();
+            startBattle(entities[1]);
+          };
+          row.appendChild(btn);
+          list.appendChild(row);
+        }
+
+        modal.classList.add("open");
+      }
+
+      function addShopItem(container, label, cost, onBuy) {
+        const row = document.createElement("div");
+        row.className = "item-row";
+        const info = document.createElement("div");
+        info.innerHTML = "<strong>" + label + "</strong><div style='font-size:12px;color:#526982'>가격: " + cost + "G</div>";
+        const btn = document.createElement("button");
+        btn.className = "btn-primary";
+        btn.textContent = "구매";
+        btn.onclick = () => {
+          if (state.gold < cost) {
+            showToast("골드가 부족합니다!");
+            return;
+          }
+          const result = onBuy();
+          if (result === false) return;
+          state.gold -= cost;
+          updateHud();
+          persistProgress();
+        };
+        row.appendChild(info);
+        row.appendChild(btn);
+        container.appendChild(row);
+      }
+
+      function closeModal() {
+        document.getElementById("shopModal").classList.remove("open");
+      }
+
+      function startBattle(targetEntity) {
+        if (state.inBattle || state.isVictoryPause) return;
+        state.inBattle = true;
+        state.playerTurn = true;
+        state.enemy = {
+          name: targetEntity.name,
+          icon: targetEntity.icon,
+          hp: targetEntity.maxHp,
+          maxHp: targetEntity.maxHp,
+          atk: targetEntity.atk,
+          rewardGold: targetEntity.rewardGold
+        };
+
+        document.getElementById("battleOverlay").classList.add("active");
+        renderBattleUi(state.enemy.name + "와(과) 대결이 시작되었습니다!");
+      }
+
+      function renderBattleUi(logText) {
+        if (!state.enemy) return;
+        document.getElementById("battlePlayerName").textContent = (state.user || "네모") + " (파랑 진영)";
+        document.getElementById("battlePlayerStats").textContent =
+          "HP " + state.hp + "/" + state.maxHp + " · MP " + state.mp + "/" + state.maxMp + " · ATK " + state.atk;
+
+        document.getElementById("battleEnemyIcon").textContent = state.enemy.icon;
+        document.getElementById("battleEnemyName").textContent = state.enemy.name + " (빨강 진영)";
+        document.getElementById("battleEnemyStats").textContent =
+          "HP " + Math.max(0, state.enemy.hp) + "/" + state.enemy.maxHp + " · ATK " + state.enemy.atk;
+
+        document.getElementById("battleLog").textContent = logText;
+
+        const btns = document.getElementById("battleButtons");
+        btns.innerHTML = "";
+
+        const atkBtn = document.createElement("button");
+        atkBtn.className = "skill-btn";
+        atkBtn.textContent = "일반 공격";
+        atkBtn.disabled = !state.playerTurn;
+        atkBtn.onclick = () => handlePlayerAction("normal");
+        btns.appendChild(atkBtn);
+
+        if (state.hasFlameSlash) {
+          const skillBtn = document.createElement("button");
+          skillBtn.className = "skill-btn special";
+          skillBtn.textContent = "화염 베기 (MP 15)";
+          skillBtn.disabled = !state.playerTurn || state.mp < 15;
+          skillBtn.onclick = () => handlePlayerAction("flame");
+          btns.appendChild(skillBtn);
+        }
+
+        const runBtn = document.createElement("button");
+        runBtn.className = "skill-btn run";
+        runBtn.textContent = "후퇴하기";
+        runBtn.disabled = !state.playerTurn;
+        runBtn.onclick = () => {
+          state.inBattle = false;
+          state.enemy = null;
+          document.getElementById("battleOverlay").classList.remove("active");
+          showToast("대결에서 후퇴했습니다.");
+        };
+        btns.appendChild(runBtn);
+      }
+
+      function handlePlayerAction(type) {
+        if (!state.inBattle || !state.playerTurn || !state.enemy) return;
+        state.playerTurn = false;
+        playSfx("hit");
+
+        let dmg = state.atk;
+        let msg = "";
+        if (type === "flame") {
+          state.mp = Math.max(0, state.mp - 15);
+          dmg = Math.round(state.atk * 1.75);
+          msg = "화염 베기로 " + dmg + " 피해를 입혔습니다!";
+        } else {
+          msg = "기본 공격으로 " + dmg + " 피해를 입혔습니다!";
+        }
+
+        state.enemy.hp -= dmg;
+        updateHud();
+
+        if (state.enemy.hp <= 0) {
+          handleVictory();
+          return;
+        }
+
+        renderBattleUi(msg + " 상대의 차례입니다...");
+        setTimeout(() => {
+          if (!state.inBattle || !state.enemy) return;
+          playSfx("hit");
+          const eDmg = Math.max(4, state.enemy.atk);
+          state.hp = Math.max(0, state.hp - eDmg);
+          updateHud();
+
+          if (state.hp <= 0) {
+            state.hp = Math.max(20, Math.round(state.maxHp * 0.5));
+            state.inBattle = false;
+            state.enemy = null;
+            document.getElementById("battleOverlay").classList.remove("active");
+            updateHud();
+            showToast("체력이 소진되어 마을 근처에서 정신을 차렸습니다.");
+            return;
+          }
+
+          state.playerTurn = true;
+          renderBattleUi(state.enemy.name + "의 반격으로 " + eDmg + " 피해를 받았습니다!");
+        }, 650);
+      }
+
+      function handleVictory() {
+        const reward = state.enemy ? state.enemy.rewardGold : 50;
+        state.gold += reward;
+        state.wins += 1;
+
+        state.hp = state.maxHp;
+        state.mp = state.maxMp;
+
+        state.inBattle = false;
+        state.enemy = null;
+        state.isVictoryPause = true;
+
+        updateHud();
+        persistProgress();
+        playSfx("win");
+
+        document.getElementById("battleOverlay").classList.remove("active");
+        const vic = document.getElementById("victoryScreen");
+        document.getElementById("victorySub").textContent =
+          "+" + reward + "G 획득 · HP/MP가 모두 회복되었습니다! 2초 뒤 플레이 화면으로 돌아갑니다.";
+        vic.classList.add("show");
+
+        setTimeout(() => {
+          vic.classList.remove("show");
+          state.isVictoryPause = false;
+          renderWorld();
+        }, 2000);
+      }
+
+      const canvas = document.getElementById("worldCanvas");
+      const ctx = canvas.getContext("2d");
+
+      function resizeCanvas() {
+        const area = document.getElementById("playArea");
+        if (!area) return;
+        canvas.width = area.clientWidth;
+        canvas.height = area.clientHeight;
+      }
+
+      function renderWorld() {
+        if (!canvas.width || !canvas.height) return;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        ctx.fillStyle = "#93d98d";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        const camX = state.x * TILE_SIZE - canvas.width / 2 + TILE_SIZE / 2;
+        const camY = state.y * TILE_SIZE - canvas.height / 2 + TILE_SIZE / 2;
+
+        ctx.save();
+        ctx.translate(-Math.round(camX), -Math.round(camY));
+
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.22)";
+        ctx.lineWidth = 1;
+        const startX = Math.max(0, Math.floor(camX / TILE_SIZE));
+        const endX = Math.min(MAP_SIZE, Math.ceil((camX + canvas.width) / TILE_SIZE));
+        const startY = Math.max(0, Math.floor(camY / TILE_SIZE));
+        const endY = Math.min(MAP_SIZE, Math.ceil((camY + canvas.height) / TILE_SIZE));
+
+        for (let gx = startX; gx <= endX; gx++) {
+          ctx.beginPath();
+          ctx.moveTo(gx * TILE_SIZE, startY * TILE_SIZE);
+          ctx.lineTo(gx * TILE_SIZE, endY * TILE_SIZE);
+          ctx.stroke();
+        }
+        for (let gy = startY; gy <= endY; gy++) {
+          ctx.beginPath();
+          ctx.moveTo(startX * TILE_SIZE, gy * TILE_SIZE);
+          ctx.lineTo(endX * TILE_SIZE, gy * TILE_SIZE);
+          ctx.stroke();
+        }
+
+        for (const b of buildings) {
+          ctx.fillStyle = b.color;
+          ctx.fillRect(b.x * TILE_SIZE, b.y * TILE_SIZE, b.w * TILE_SIZE, b.h * TILE_SIZE);
+          ctx.strokeStyle = "#1c3552";
+          ctx.lineWidth = 2.5;
+          ctx.strokeRect(b.x * TILE_SIZE, b.y * TILE_SIZE, b.w * TILE_SIZE, b.h * TILE_SIZE);
+
+          ctx.fillStyle = "#10243e";
+          ctx.font = "bold 14px sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText(b.name, (b.x + b.w / 2) * TILE_SIZE, (b.y + b.h / 2 + 5) * TILE_SIZE);
+
+          ctx.fillStyle = "rgba(255, 214, 10, 0.72)";
+          ctx.fillRect(b.doorX * TILE_SIZE + 6, b.doorY * TILE_SIZE + 6, TILE_SIZE - 12, TILE_SIZE - 12);
+        }
+
+        for (const t of trees) {
+          if (t.x < startX - 1 || t.x > endX + 1 || t.y < startY - 1 || t.y > endY + 1) continue;
+          const cx = t.x * TILE_SIZE + TILE_SIZE / 2;
+          const cy = t.y * TILE_SIZE + TILE_SIZE / 2;
+          const r = 15 * t.scale;
+
+          ctx.fillStyle = "#7c4d2b";
+          ctx.fillRect(cx - 4, cy + 2, 8, 12);
+
+          ctx.fillStyle = "#2d8a3e";
+          ctx.beginPath();
+          ctx.arc(cx, cy - 3, r, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = "#45b354";
+          ctx.beginPath();
+          ctx.arc(cx - 4, cy - 6, r * 0.68, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        for (const e of entities) {
+          const ex = e.x * TILE_SIZE + TILE_SIZE / 2;
+          const ey = e.y * TILE_SIZE + TILE_SIZE / 2;
+          ctx.font = "26px sans-serif";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(e.icon, ex, ey);
+
+          ctx.font = "bold 11px sans-serif";
+          ctx.fillStyle = "#10243e";
+          ctx.fillText(e.name, ex, ey - 22);
+        }
+
+        const px = state.x * TILE_SIZE + 7;
+        const py = state.y * TILE_SIZE + 7;
+        ctx.fillStyle = "#1e78ff";
+        ctx.fillRect(px, py, TILE_SIZE - 14, TILE_SIZE - 14);
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 2.5;
+        ctx.strokeRect(px, py, TILE_SIZE - 14, TILE_SIZE - 14);
+
+        ctx.restore();
+      }
+
+      function loop() {
+        renderWorld();
+        requestAnimationFrame(loop);
+      }
+
+      window.addEventListener("resize", resizeCanvas);
+      window.addEventListener("keydown", (e) => {
+        if (document.getElementById("authScreen").style.display !== "none") return;
+        const k = e.key.toLowerCase();
+        if (k === "w" || e.key === "ArrowUp") { e.preventDefault(); moveBy(0, -1); }
+        else if (k === "s" || e.key === "ArrowDown") { e.preventDefault(); moveBy(0, 1); }
+        else if (k === "a" || e.key === "ArrowLeft") { e.preventDefault(); moveBy(-1, 0); }
+        else if (k === "d" || e.key === "ArrowRight") { e.preventDefault(); moveBy(1, 0); }
+        else if (e.key === " " || e.key === "Enter") { e.preventDefault(); interact(); }
+      });
+
+      window.NemoApp = {
+        switchAuthTab(mode) {
+          authMode = mode;
+          document.getElementById("loginTabBtn").classList.toggle("active", mode === "login");
+          document.getElementById("registerTabBtn").classList.toggle("active", mode === "register");
+          document.getElementById("submitAuthBtn").textContent = mode === "login" ? "로그인하기" : "회원가입하기";
+          document.getElementById("authMsg").textContent = "";
+        },
+        submitAuth() {
+          const email = document.getElementById("authEmail").value.trim().toLowerCase();
+          const pw = document.getElementById("authPassword").value;
+          const msg = document.getElementById("authMsg");
+          if (!email || !pw) {
+            msg.textContent = "이메일과 비밀번호를 모두 입력해 주세요.";
+            return;
+          }
+          const users = loadUsers();
+          if (authMode === "register") {
+            if (users[email]) {
+              msg.textContent = "이미 등록된 이메일입니다. 로그인해 주세요.";
+              return;
+            }
+            users[email] = { password: pw, progress: null };
+            saveUsers(users);
+            try { localStorage.setItem(STORAGE_SESSION_KEY, email); } catch (e) {}
+            enterGame(email, false, null);
+          } else {
+            if (!users[email] || users[email].password !== pw) {
+              msg.textContent = "이메일 또는 비밀번호가 일치하지 않습니다.";
+              return;
+            }
+            try { localStorage.setItem(STORAGE_SESSION_KEY, email); } catch (e) {}
+            enterGame(email, false, users[email].progress);
+          }
+        },
+        startGuest() {
+          enterGame("게스트", true, null);
+        },
+        logout() {
+          try { localStorage.removeItem(STORAGE_SESSION_KEY); } catch (e) {}
+          state.inBattle = false;
+          state.isVictoryPause = false;
+          document.getElementById("battleOverlay").classList.remove("active");
+          document.getElementById("victoryScreen").classList.remove("show");
+          document.getElementById("gameRoot").style.display = "none";
+          document.getElementById("authScreen").style.display = "flex";
+        },
+        toggleSound() {
+          soundEnabled = !soundEnabled;
+          document.getElementById("soundBtn").textContent = "소리: " + (soundEnabled ? "ON" : "OFF");
+        },
+        openQuickBattle() {
+          if (!state.inBattle && !state.isVictoryPause) {
+            startBattle(entities[0]);
+          }
+        },
+        closeModal
+      };
+
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>
