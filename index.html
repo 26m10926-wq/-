@@ -247,7 +247,7 @@
     .modal-backdrop.open { display: flex; }
     .modal-card {
       width: 100%;
-      max-width: 500px;
+      max-width: 520px;
       max-height: 85vh;
       overflow-y: auto;
       background: #fff;
@@ -416,12 +416,14 @@
       display: flex;
       flex-wrap: wrap;
       gap: 10px;
+      max-height: 118px;
+      overflow-y: auto;
     }
     .skill-btn {
-      padding: 11px 16px;
+      padding: 10px 15px;
       border-radius: 12px;
       border: none;
-      font-size: 14px;
+      font-size: 13px;
       font-weight: 800;
       cursor: pointer;
       background: #38bdf8;
@@ -485,7 +487,7 @@
       <span class="badge">낮 탐험 · 2D 스킬 배틀 RPG · 1반 ~ 100반 마을</span>
       <h1 class="auth-title">네모의 여정</h1>
       <p class="auth-desc">
-        각 반의 수호대장을 이기며 1반부터 100반 마을까지 돌파하세요!<br />
+        각 반의 강력한 수호대장을 이기고 3반마다 늘어나는 스킬을 모으세요!<br />
         주소 설정: choikyuho.wold/10261026
       </p>
 
@@ -535,7 +537,7 @@
       <div id="toastBox"></div>
       <div id="guideBox">
         <strong>조작 안내</strong> · 이동: <strong>WASD</strong> / <strong>방향키</strong> · 상호작용/입장/대결: <strong>Space</strong> 또는 <strong>Enter</strong><br />
-        • 각 반의 <strong>수호대장</strong>을 이겨야 다음 반으로 넘어갈 수 있습니다! · 신등급 스킬: <strong>67, 82, 98반 마을</strong><br />
+        • <strong>수호대장</strong>을 이겨야 다음 반 해금 · <strong>3반마다</strong> 스킬 상점에 새 스킬 1종 추가 · 신등급: <strong>67, 82, 98반</strong><br />
         • 건물 문 앞(노란 발판)에서 Space, 또는 적과 부딪혀 대결!
       </div>
     </div>
@@ -591,8 +593,8 @@
       const MAP_SIZE = GRID_COLS * SECTOR_SIZE;
       const TILE_SIZE = 44;
 
-      const STORAGE_USERS_KEY = "nemo_journey_users_v5";
-      const STORAGE_SESSION_KEY = "nemo_journey_session_v5";
+      const STORAGE_USERS_KEY = "nemo_journey_users_v6";
+      const STORAGE_SESSION_KEY = "nemo_journey_session_v6";
 
       const GOD_SKILLS_BY_TOWN = {
         67: {
@@ -624,6 +626,38 @@
         }
       };
 
+      // 반 3개마다 하나씩 추가 판매되는 스킬 목록 (3반, 6반, 9반, ... 99반까지 순차 해금)
+      const SKILL_PREFIXES = [
+        "삼연", "광풍", "빙결", "뇌전", "대지", "그림자", "심연", "태양", "폭풍", "철갑",
+        "환영", "파멸", "은하", "성광", "역린", "무쌍", "천벌", "용염", "흑요", "백호",
+        "현무", "주작", "청룡", "사신", "천마", "불멸", "영혼", "차원", "초월", "극광",
+        "심판", "종말", "태초"
+      ];
+      const SKILL_SUFFIXES = ["베기", "찌르기", "참격", "창격", "일섬", "파동", "충격", "연격"];
+
+      const THREE_CLASS_SKILLS = [];
+      for (let tier = 1; tier <= 33; tier++) {
+        const unlockClass = tier * 3;
+        const prefix = SKILL_PREFIXES[(tier - 1) % SKILL_PREFIXES.length];
+        const suffix = SKILL_SUFFIXES[(tier - 1) % SKILL_SUFFIXES.length];
+        const mpCost = Math.min(40, 14 + tier * 1);
+        const multiplier = Number((1.75 + tier * 0.06).toFixed(2));
+        const cost = 90 + tier * 35;
+        THREE_CLASS_SKILLS.push({
+          id: "skill_3x_" + unlockClass,
+          unlockClass,
+          name: prefix + " " + suffix,
+          mpCost,
+          multiplier,
+          cost,
+          desc: unlockClass + "반 해금 스킬 · MP " + mpCost + " 소모, 공격력의 " + multiplier + "배 피해"
+        });
+      }
+
+      function getAvailableThreeClassSkills(classNum) {
+        return THREE_CLASS_SKILLS.filter(s => s.unlockClass <= classNum);
+      }
+
       let authMode = "login";
       let soundEnabled = true;
       let audioCtx = null;
@@ -642,6 +676,7 @@
         wins: 0,
         unlockedTown: 1,
         hasFlameSlash: false,
+        learnedSkills: [],
         hasSkySlash: false,
         hasGodThunder: false,
         hasGenesisBlade: false,
@@ -729,7 +764,9 @@
         markProtected(rightBuilding.x - 1, rightBuilding.y - 1, rightBuilding.x + rightBuilding.w, rightBuilding.y + rightBuilding.h + 1);
 
         const progress = (classNum - 1) / 99;
-        const difficultyScale = 1 + Math.pow(progress, 1.35) * 14.5;
+        const mobScale = 1 + Math.pow(progress, 1.35) * 14.5;
+        // 수호대장(성문·마을 지키는 쪽) 체력과 공격력을 더 강하게 상향
+        const guardianHpScale = 1 + Math.pow(progress, 1.32) * 21.0;
 
         const guardian = {
           id: "guardian_" + classNum,
@@ -738,10 +775,10 @@
           name: (isGodTown ? "[신성] " : "") + classNum + "반 수호대장",
           x: ox + 18,
           y: oy + 16,
-          hp: Math.round(70 * difficultyScale),
-          maxHp: Math.round(70 * difficultyScale),
-          atk: Math.round(12 + Math.pow(progress, 1.3) * 145),
-          rewardGold: Math.round(45 + classNum * 12 + Math.pow(progress, 1.4) * 350),
+          hp: Math.round(115 * guardianHpScale),
+          maxHp: Math.round(115 * guardianHpScale),
+          atk: Math.round(19 + Math.pow(progress, 1.25) * 205),
+          rewardGold: Math.round(65 + classNum * 15 + Math.pow(progress, 1.4) * 420),
           icon: classNum % 10 === 0 || isGodTown ? "👑" : enemyIcons[classNum % enemyIcons.length]
         };
         entities.push(guardian);
@@ -754,8 +791,8 @@
           name: classNum + "반 들판 몬스터",
           x: ox + 7,
           y: oy + 18,
-          hp: Math.round(52 * difficultyScale),
-          maxHp: Math.round(52 * difficultyScale),
+          hp: Math.round(52 * mobScale),
+          maxHp: Math.round(52 * mobScale),
           atk: Math.round(9 + Math.pow(progress, 1.3) * 115),
           rewardGold: Math.round(30 + classNum * 8 + Math.pow(progress, 1.4) * 220),
           icon: enemyIcons[(classNum + 2) % enemyIcons.length]
@@ -864,6 +901,7 @@
             wins: state.wins,
             unlockedTown: state.unlockedTown,
             hasFlameSlash: state.hasFlameSlash,
+            learnedSkills: state.learnedSkills,
             hasSkySlash: state.hasSkySlash,
             hasGodThunder: state.hasGodThunder,
             hasGenesisBlade: state.hasGenesisBlade
@@ -887,6 +925,7 @@
           wins: savedProgress && typeof savedProgress.wins === "number" ? savedProgress.wins : 0,
           unlockedTown: savedProgress && typeof savedProgress.unlockedTown === "number" ? Math.max(1, Math.min(100, savedProgress.unlockedTown)) : 1,
           hasFlameSlash: Boolean(savedProgress && savedProgress.hasFlameSlash),
+          learnedSkills: Array.isArray(savedProgress && savedProgress.learnedSkills) ? savedProgress.learnedSkills.slice() : [],
           hasSkySlash: Boolean(savedProgress && savedProgress.hasSkySlash),
           hasGodThunder: Boolean(savedProgress && savedProgress.hasGodThunder),
           hasGenesisBlade: Boolean(savedProgress && savedProgress.hasGenesisBlade),
@@ -1046,6 +1085,51 @@
         showToast("근처에 건물 문이나 대결 상대가 없습니다.");
       }
 
+      function appendThreeClassSkills(list, classNum) {
+        const unlockedList = getAvailableThreeClassSkills(classNum);
+        if (unlockedList.length === 0) return;
+
+        for (const sk of unlockedList) {
+          const alreadyLearned = state.learnedSkills.includes(sk.id);
+          const row = document.createElement("div");
+          row.className = "item-row";
+          const info = document.createElement("div");
+          info.innerHTML =
+            "<strong>" + sk.name + (alreadyLearned ? " (습득 완료)" : "") + "</strong>" +
+            "<div style='font-size:12px;color:#526982'>" + sk.desc + " · 가격: " + sk.cost + "G</div>";
+
+          const btn = document.createElement("button");
+          btn.className = "btn-primary";
+          btn.textContent = alreadyLearned ? "보유 중" : "배우기";
+          btn.disabled = alreadyLearned;
+          btn.onclick = () => {
+            if (state.learnedSkills.includes(sk.id)) {
+              showToast("이미 배운 스킬입니다.");
+              return;
+            }
+            if (state.gold < sk.cost) {
+              showToast("골드가 부족합니다! (필요: " + sk.cost + "G)");
+              return;
+            }
+            state.gold -= sk.cost;
+            state.learnedSkills.push(sk.id);
+            updateHud();
+            persistProgress();
+            playSfx("win");
+            showToast("[" + sk.name + "] 스킬을 배웠습니다!");
+            btn.textContent = "보유 중";
+            btn.disabled = true;
+            info.innerHTML =
+              "<strong>" + sk.name + " (습득 완료)</strong>" +
+              "<div style='font-size:12px;color:#526982'>" + sk.desc + " · 가격: " + sk.cost + "G</div>";
+          };
+
+          row.appendChild(info);
+          row.appendChild(btn);
+          list.appendChild(row);
+        }
+      }
+
       function appendGodSkillRowIfAvailable(list, classNum) {
         const god = GOD_SKILLS_BY_TOWN[classNum];
         if (!god) return;
@@ -1119,7 +1203,10 @@
           });
           appendGodSkillRowIfAvailable(list, building.classNum);
         } else if (building.type === "skill_shop") {
-          desc.textContent = "보유 골드: " + state.gold + "G · 전투에서 쓸 수 있는 스킬을 배웁니다.";
+          const unlockedCount = getAvailableThreeClassSkills(building.classNum).length;
+          desc.textContent =
+            "보유 골드: " + state.gold + "G · 현재 " + building.classNum + "반 기준 추가 스킬 " +
+            unlockedCount + "종 개방됨 (3반마다 1개씩 증가)";
           addShopItem(list, state.hasFlameSlash ? "화염 베기 (습득 완료)" : "화염 베기 스킬 (MP 15 소모, 1.8배 피해)", 100, () => {
             if (state.hasFlameSlash) {
               showToast("이미 배운 스킬입니다.");
@@ -1128,9 +1215,11 @@
             state.hasFlameSlash = true;
             showToast("화염 베기 스킬을 배웠습니다!");
           });
+          appendThreeClassSkills(list, building.classNum);
           appendGodSkillRowIfAvailable(list, building.classNum);
         } else {
           desc.textContent = building.classNum + "반 왕국 성문입니다. 수호대장을 이겨야 다음 반으로 넘어갈 수 있습니다!";
+          appendThreeClassSkills(list, building.classNum);
           appendGodSkillRowIfAvailable(list, building.classNum);
           const guardian = entities.find(e => e.classNum === building.classNum && e.isGuardian) || entities[0];
           const row = document.createElement("div");
@@ -1217,7 +1306,7 @@
         atkBtn.className = "skill-btn";
         atkBtn.textContent = "일반 공격";
         atkBtn.disabled = !state.playerTurn;
-        atkBtn.onclick = () => handlePlayerAction("normal");
+        atkBtn.onclick = () => handlePlayerAction({ kind: "normal" });
         btns.appendChild(atkBtn);
 
         if (state.hasFlameSlash) {
@@ -1225,14 +1314,25 @@
           skillBtn.className = "skill-btn special";
           skillBtn.textContent = "화염 베기 (MP 15)";
           skillBtn.disabled = !state.playerTurn || state.mp < 15;
-          skillBtn.onclick = () => handlePlayerAction("flame");
+          skillBtn.onclick = () => handlePlayerAction({ kind: "flame", name: "화염 베기", mpCost: 15, mult: 1.8 });
           btns.appendChild(skillBtn);
         }
 
+        for (const skId of state.learnedSkills) {
+          const skObj = THREE_CLASS_SKILLS.find(s => s.id === skId);
+          if (!skObj) continue;
+          const b = document.createElement("button");
+          b.className = "skill-btn special";
+          b.textContent = skObj.name + " (MP " + skObj.mpCost + ")";
+          b.disabled = !state.playerTurn || state.mp < skObj.mpCost;
+          b.onclick = () => handlePlayerAction({ kind: "learned", name: skObj.name, mpCost: skObj.mpCost, mult: skObj.multiplier });
+          btns.appendChild(b);
+        }
+
         const godSkillList = [
-          { flag: state.hasSkySlash, type: "sky", label: "★ 천공 신참 (MP 25)", mp: 25 },
-          { flag: state.hasGodThunder, type: "thunder", label: "★ 멸신 뇌격 (MP 35)", mp: 35 },
-          { flag: state.hasGenesisBlade, type: "genesis", label: "★ 창세 신멸검 (MP 45)", mp: 45 }
+          { flag: state.hasSkySlash, type: "sky", label: "★ 천공 신참 (MP 25)", mp: 25, mult: 2.4 },
+          { flag: state.hasGodThunder, type: "thunder", label: "★ 멸신 뇌격 (MP 35)", mp: 35, mult: 3.1 },
+          { flag: state.hasGenesisBlade, type: "genesis", label: "★ 창세 신멸검 (MP 45)", mp: 45, mult: 4.0 }
         ];
 
         for (const gs of godSkillList) {
@@ -1241,7 +1341,7 @@
           gBtn.className = "skill-btn god";
           gBtn.textContent = gs.label;
           gBtn.disabled = !state.playerTurn || state.mp < gs.mp;
-          gBtn.onclick = () => handlePlayerAction(gs.type);
+          gBtn.onclick = () => handlePlayerAction({ kind: "god", name: gs.label.replace("★ ", "").split(" (")[0], mpCost: gs.mp, mult: gs.mult });
           btns.appendChild(gBtn);
         }
 
@@ -1258,31 +1358,23 @@
         btns.appendChild(runBtn);
       }
 
-      function handlePlayerAction(type) {
+      function handlePlayerAction(act) {
         if (!state.inBattle || !state.playerTurn || !state.enemy) return;
         state.playerTurn = false;
         playSfx("hit");
 
         let dmg = state.atk;
         let msg = "";
-        if (type === "flame") {
-          state.mp = Math.max(0, state.mp - 15);
-          dmg = Math.round(state.atk * 1.8);
-          msg = "화염 베기로 " + dmg + " 피해를 입혔습니다!";
-        } else if (type === "sky") {
-          state.mp = Math.max(0, state.mp - 25);
-          dmg = Math.round(state.atk * 2.4);
-          msg = "[신등급] 천공 신참 발동! " + dmg + "의 막대한 피해를 입혔습니다!";
-        } else if (type === "thunder") {
-          state.mp = Math.max(0, state.mp - 35);
-          dmg = Math.round(state.atk * 3.1);
-          msg = "[신등급] 멸신 뇌격 작렬! " + dmg + "의 초월 피해를 입혔습니다!";
-        } else if (type === "genesis") {
-          state.mp = Math.max(0, state.mp - 45);
-          dmg = Math.round(state.atk * 4.0);
-          msg = "[신등급] 창세 신멸검 폭발! " + dmg + "의 신성 피해를 입혔습니다!";
-        } else {
+        if (act.kind === "normal") {
           msg = "기본 공격으로 " + dmg + " 피해를 입혔습니다!";
+        } else if (act.kind === "god") {
+          state.mp = Math.max(0, state.mp - act.mpCost);
+          dmg = Math.round(state.atk * act.mult);
+          msg = "[신등급] " + act.name + " 폭발! " + dmg + "의 피해를 입혔습니다!";
+        } else {
+          state.mp = Math.max(0, state.mp - act.mpCost);
+          dmg = Math.round(state.atk * act.mult);
+          msg = act.name + "으로 " + dmg + " 피해를 입혔습니다!";
         }
 
         state.enemy.hp -= dmg;
@@ -1297,7 +1389,7 @@
         setTimeout(() => {
           if (!state.inBattle || !state.enemy) return;
           playSfx("hit");
-          const eDmg = Math.max(4, state.enemy.atk);
+          const eDmg = Math.max(5, state.enemy.atk);
           state.hp = Math.max(0, state.hp - eDmg);
           updateHud();
 
