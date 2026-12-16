@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>네모의 여정 · 2D 스킬 배틀 RPG</title>
+  <title>네모의 여정 · 1반~100반 마을 2D RPG</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body {
@@ -140,20 +140,21 @@
       flex-direction: column;
     }
     #topBar {
-      height: 54px;
-      background: rgba(255, 255, 255, 0.92);
+      min-height: 54px;
+      background: rgba(255, 255, 255, 0.94);
       border-bottom: 2px solid #b8def8;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 0 16px;
+      padding: 6px 14px;
       z-index: 10;
-      gap: 10px;
+      gap: 8px;
+      flex-wrap: wrap;
     }
     .hud-group {
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 8px;
       flex-wrap: wrap;
       font-size: 13px;
       font-weight: 700;
@@ -165,6 +166,7 @@
       border-radius: 999px;
       color: #13395c;
     }
+    .hud-pill.town { background: #e9f9ee; border-color: #9be0b0; color: #135c2b; }
     .hud-pill.hp { background: #ffecec; border-color: #f5b7b7; color: #9c1c1c; }
     .hud-pill.mp { background: #e8f1ff; border-color: #b4cdfc; color: #16489e; }
     .hud-pill.gold { background: #fff8e1; border-color: #f2d379; color: #8a5a00; }
@@ -179,6 +181,12 @@
       cursor: pointer;
     }
     .small-btn:hover { background: #e6f0f9; }
+    .small-btn.accent {
+      background: #0b84e8;
+      border-color: #0b84e8;
+      color: #ffffff;
+    }
+    .small-btn.accent:hover { background: #086ec2; }
 
     #playArea {
       position: relative;
@@ -212,7 +220,7 @@
       top: 14px;
       left: 50%;
       transform: translateX(-50%);
-      background: rgba(16, 36, 62, 0.9);
+      background: rgba(16, 36, 62, 0.92);
       color: #fff;
       padding: 9px 18px;
       border-radius: 999px;
@@ -225,7 +233,7 @@
     }
     #toastBox.show { opacity: 1; }
 
-    /* 모달(상점/스킬상점/왕국) */
+    /* 모달(상점/스킬상점/왕국/마을이동) */
     .modal-backdrop {
       display: none;
       position: fixed;
@@ -239,7 +247,9 @@
     .modal-backdrop.open { display: flex; }
     .modal-card {
       width: 100%;
-      max-width: 480px;
+      max-width: 500px;
+      max-height: 85vh;
+      overflow-y: auto;
       background: #fff;
       border-radius: 20px;
       padding: 22px;
@@ -258,6 +268,44 @@
       border-radius: 12px;
       background: #f4f9ff;
       border: 1px solid #cce3f7;
+    }
+    .item-row.god-skill {
+      background: #fffbeb;
+      border: 1.5px solid #f59e0b;
+    }
+    .town-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 6px;
+      max-height: 240px;
+      overflow-y: auto;
+      padding: 4px;
+      margin-bottom: 14px;
+    }
+    .town-chip {
+      padding: 8px 4px;
+      border-radius: 9px;
+      border: 1px solid #b8daf5;
+      background: #f4f9ff;
+      font-size: 12px;
+      font-weight: 700;
+      color: #143a61;
+      cursor: pointer;
+    }
+    .town-chip.god-town {
+      background: #fef3c7;
+      border-color: #f59e0b;
+      color: #92400e;
+    }
+    .town-chip.locked {
+      background: #e2e8f0;
+      border-color: #cbd5e1;
+      color: #64748b;
+    }
+    .town-chip:hover {
+      background: #0b84e8;
+      color: #fff;
+      border-color: #0b84e8;
     }
 
     /* 전체 대결 화면 (좌 파랑 / 우 빨강 반반 분할) */
@@ -385,6 +433,11 @@
       background: #facc15;
       color: #291d00;
     }
+    .skill-btn.god {
+      background: #fb923c;
+      color: #1f0d00;
+      box-shadow: 0 0 12px rgba(251, 146, 60, 0.5);
+    }
     .skill-btn.run {
       background: #e2e8f0;
       color: #1e293b;
@@ -429,10 +482,10 @@
   <!-- 인증 화면 -->
   <section id="authScreen">
     <div class="auth-card">
-      <span class="badge">낮 탐험 · 2D 스킬 배틀 RPG · 1반 ~ 20반 마을</span>
+      <span class="badge">낮 탐험 · 2D 스킬 배틀 RPG · 1반 ~ 100반 마을</span>
       <h1 class="auth-title">네모의 여정</h1>
       <p class="auth-desc">
-        이메일과 비밀번호로 계정을 만들고, 언제든 이어서 플레이하세요.<br />
+        각 반의 수호대장을 이기며 1반부터 100반 마을까지 돌파하세요!<br />
         주소 설정: choikyuho.wold/10261026
       </p>
 
@@ -463,14 +516,16 @@
     <header id="topBar">
       <div class="hud-group">
         <span class="hud-pill" id="hudUser">플레이어: -</span>
+        <span class="hud-pill town" id="hudTown">현재 위치: 1반 마을 (해금: 1반)</span>
         <span class="hud-pill hp" id="hudHp">HP: 100/100</span>
         <span class="hud-pill mp" id="hudMp">MP: 50/50</span>
         <span class="hud-pill gold" id="hudGold">골드: 200G</span>
         <span class="hud-pill" id="hudWins">승리: 0회</span>
       </div>
       <div class="hud-group">
+        <button class="small-btn accent" type="button" onclick="window.NemoApp.openTownWarp()">마을 이동 (1~100반)</button>
         <button class="small-btn" type="button" onclick="window.NemoApp.toggleSound()" id="soundBtn">소리: ON</button>
-        <button class="small-btn" type="button" onclick="window.NemoApp.openQuickBattle()">주변 적과 대결</button>
+        <button class="small-btn" type="button" onclick="window.NemoApp.openQuickBattle()">현재 마을 대결</button>
         <button class="small-btn" type="button" onclick="window.NemoApp.logout()">로그아웃</button>
       </div>
     </header>
@@ -479,18 +534,19 @@
       <canvas id="worldCanvas"></canvas>
       <div id="toastBox"></div>
       <div id="guideBox">
-        <strong>조작 안내</strong> · 이동: <strong>WASD</strong> 또는 <strong>방향키</strong> · 상호작용/대화/입장: <strong>Space</strong> 또는 <strong>Enter</strong><br />
-        • <strong>상점 / 스킬 상점 / 왕국</strong> 문 앞(노란 발판)에서 Space/Enter<br />
-        • 필드 위 <strong>붉은 몬스터</strong>나 <strong>왕국 장군</strong>에게 다가가거나 Space로 대결 시작!
+        <strong>조작 안내</strong> · 이동: <strong>WASD</strong> / <strong>방향키</strong> · 상호작용/입장/대결: <strong>Space</strong> 또는 <strong>Enter</strong><br />
+        • 각 반의 <strong>수호대장</strong>을 이겨야 다음 반으로 넘어갈 수 있습니다! · 신등급 스킬: <strong>67, 82, 98반 마을</strong><br />
+        • 건물 문 앞(노란 발판)에서 Space, 또는 적과 부딪혀 대결!
       </div>
     </div>
   </section>
 
-  <!-- 상점/스킬상점/왕국 모달 -->
+  <!-- 상점/스킬상점/왕국/마을이동 모달 -->
   <div id="shopModal" class="modal-backdrop">
     <div class="modal-card">
       <h2 class="modal-title" id="modalTitle">상점</h2>
       <p class="modal-desc" id="modalDesc"></p>
+      <div id="modalExtra"></div>
       <div class="item-list" id="modalItems"></div>
       <div style="text-align: right;">
         <button class="btn-guest" type="button" onclick="window.NemoApp.closeModal()">닫기</button>
@@ -529,11 +585,44 @@
 
   <script>
     (function () {
-      const MAP_SIZE = 100;
+      const GRID_COLS = 10;
+      const GRID_ROWS = 10;
+      const SECTOR_SIZE = 26;
+      const MAP_SIZE = GRID_COLS * SECTOR_SIZE;
       const TILE_SIZE = 44;
 
-      const STORAGE_USERS_KEY = "nemo_journey_users_v2";
-      const STORAGE_SESSION_KEY = "nemo_journey_session_v2";
+      const STORAGE_USERS_KEY = "nemo_journey_users_v5";
+      const STORAGE_SESSION_KEY = "nemo_journey_session_v5";
+
+      const GOD_SKILLS_BY_TOWN = {
+        67: {
+          key: "hasSkySlash",
+          actionType: "sky",
+          name: "천공 신참",
+          mpCost: 25,
+          multiplier: 2.4,
+          cost: 350,
+          desc: "첫 신등급 스킬 · MP 25 소모, 공격력의 2.4배 피해"
+        },
+        82: {
+          key: "hasGodThunder",
+          actionType: "thunder",
+          name: "멸신 뇌격",
+          mpCost: 35,
+          multiplier: 3.1,
+          cost: 550,
+          desc: "신등급 스킬 · MP 35 소모, 공격력의 3.1배 피해"
+        },
+        98: {
+          key: "hasGenesisBlade",
+          actionType: "genesis",
+          name: "창세 신멸검",
+          mpCost: 45,
+          multiplier: 4.0,
+          cost: 800,
+          desc: "최상위 신등급 스킬 · MP 45 소모, 공격력의 4.0배 피해"
+        }
+      };
 
       let authMode = "login";
       let soundEnabled = true;
@@ -542,8 +631,8 @@
       let state = {
         user: null,
         isGuest: false,
-        x: 16,
-        y: 16,
+        x: 13,
+        y: 15,
         hp: 100,
         maxHp: 100,
         mp: 50,
@@ -551,50 +640,151 @@
         atk: 22,
         gold: 200,
         wins: 0,
+        unlockedTown: 1,
         hasFlameSlash: false,
+        hasSkySlash: false,
+        hasGodThunder: false,
+        hasGenesisBlade: false,
         inBattle: false,
         isVictoryPause: false,
         enemy: null,
         playerTurn: true
       };
 
-      const buildings = [
-        { id: "store", name: "마을 상점", x: 12, y: 10, w: 6, h: 4, doorX: 15, doorY: 14, color: "#5cb8ff" },
-        { id: "skill_shop", name: "스킬 상점", x: 24, y: 10, w: 6, h: 4, doorX: 27, doorY: 14, color: "#9b7bff" },
-        { id: "kingdom", name: "왕국 성문", x: 42, y: 8, w: 8, h: 5, doorX: 46, doorY: 13, color: "#f6c244" }
-      ];
+      const towns = [];
+      const buildings = [];
+      const entities = [];
+      const protectedSet = new Set();
 
-      const entities = [
-        { id: "gen1", type: "general", name: "왕국 근위대장 카일", x: 44, y: 15, hp: 110, maxHp: 110, atk: 16, rewardGold: 90, icon: "🛡️" },
-        { id: "gen2", type: "general", name: "왕국 총사령관 레온", x: 48, y: 15, hp: 140, maxHp: 140, atk: 20, rewardGold: 130, icon: "⚔️" },
-        { id: "mob1", type: "enemy", name: "초원 슬라임", x: 20, y: 20, hp: 65, maxHp: 65, atk: 12, rewardGold: 45, icon: "🟢" },
-        { id: "mob2", type: "enemy", name: "붉은 들개", x: 32, y: 19, hp: 85, maxHp: 85, atk: 15, rewardGold: 65, icon: "🐺" },
-        { id: "mob3", type: "enemy", name: "숲속 골렘", x: 37, y: 26, hp: 120, maxHp: 120, atk: 18, rewardGold: 95, icon: "🪨" }
-      ];
+      function markProtected(x1, y1, x2, y2) {
+        for (let y = y1; y <= y2; y++) {
+          for (let x = x1; x <= x2; x++) {
+            protectedSet.add(x + "," + y);
+          }
+        }
+      }
+
+      const enemyIcons = ["🟢", "🐺", "🪨", "🛡️", "⚔️", "🔥", "⚡", "👑"];
+      const sectorColors = ["#93d98d", "#8fd49c", "#98dc89", "#8bd193"];
+
+      for (let idx = 0; idx < 100; idx++) {
+        const classNum = idx + 1;
+        const col = idx % GRID_COLS;
+        const row = Math.floor(idx / GRID_COLS);
+        const ox = col * SECTOR_SIZE;
+        const oy = row * SECTOR_SIZE;
+
+        const spawnX = ox + 13;
+        const spawnY = oy + 15;
+        const isGodTown = Boolean(GOD_SKILLS_BY_TOWN[classNum]);
+
+        towns.push({
+          num: classNum,
+          name: classNum + "반 마을",
+          ox,
+          oy,
+          spawnX,
+          spawnY,
+          isGodTown,
+          bgColor: isGodTown ? "#b8e6b0" : sectorColors[(row + col) % sectorColors.length]
+        });
+
+        markProtected(spawnX - 2, spawnY - 2, spawnX + 2, spawnY + 2);
+        markProtected(ox + 12, oy, ox + 14, oy + SECTOR_SIZE - 1);
+        markProtected(ox, oy + 12, ox + SECTOR_SIZE - 1, oy + 14);
+
+        const store = {
+          id: "store_" + classNum,
+          type: "store",
+          classNum,
+          name: classNum + "반 상점",
+          x: ox + 5,
+          y: oy + 6,
+          w: 5,
+          h: 4,
+          doorX: ox + 7,
+          doorY: oy + 10,
+          color: "#5cb8ff"
+        };
+        buildings.push(store);
+        markProtected(store.x - 1, store.y - 1, store.x + store.w, store.y + store.h + 1);
+
+        const isKingdomTown = classNum % 5 === 0 || classNum === 1 || isGodTown;
+        const rightBuilding = {
+          id: (isKingdomTown ? "kingdom_" : "skill_") + classNum,
+          type: isKingdomTown ? "kingdom" : "skill_shop",
+          classNum,
+          name: isGodTown
+            ? classNum + "반 신전·왕국"
+            : (isKingdomTown ? classNum + "반 왕국 성문" : classNum + "반 스킬 상점"),
+          x: ox + 16,
+          y: oy + 6,
+          w: 5,
+          h: 4,
+          doorX: ox + 18,
+          doorY: oy + 10,
+          color: isGodTown ? "#fbbf24" : (isKingdomTown ? "#f6c244" : "#9b7bff")
+        };
+        buildings.push(rightBuilding);
+        markProtected(rightBuilding.x - 1, rightBuilding.y - 1, rightBuilding.x + rightBuilding.w, rightBuilding.y + rightBuilding.h + 1);
+
+        const progress = (classNum - 1) / 99;
+        const difficultyScale = 1 + Math.pow(progress, 1.35) * 14.5;
+
+        const guardian = {
+          id: "guardian_" + classNum,
+          isGuardian: true,
+          classNum,
+          name: (isGodTown ? "[신성] " : "") + classNum + "반 수호대장",
+          x: ox + 18,
+          y: oy + 16,
+          hp: Math.round(70 * difficultyScale),
+          maxHp: Math.round(70 * difficultyScale),
+          atk: Math.round(12 + Math.pow(progress, 1.3) * 145),
+          rewardGold: Math.round(45 + classNum * 12 + Math.pow(progress, 1.4) * 350),
+          icon: classNum % 10 === 0 || isGodTown ? "👑" : enemyIcons[classNum % enemyIcons.length]
+        };
+        entities.push(guardian);
+        markProtected(guardian.x - 1, guardian.y - 1, guardian.x + 1, guardian.y + 1);
+
+        const mob = {
+          id: "mob_" + classNum,
+          isGuardian: false,
+          classNum,
+          name: classNum + "반 들판 몬스터",
+          x: ox + 7,
+          y: oy + 18,
+          hp: Math.round(52 * difficultyScale),
+          maxHp: Math.round(52 * difficultyScale),
+          atk: Math.round(9 + Math.pow(progress, 1.3) * 115),
+          rewardGold: Math.round(30 + classNum * 8 + Math.pow(progress, 1.4) * 220),
+          icon: enemyIcons[(classNum + 2) % enemyIcons.length]
+        };
+        entities.push(mob);
+        markProtected(mob.x - 1, mob.y - 1, mob.x + 1, mob.y + 1);
+      }
 
       const trees = [];
       const treeSet = new Set();
-      function isProtectedTile(tx, ty) {
-        if (Math.abs(tx - 16) <= 3 && Math.abs(ty - 16) <= 3) return true;
-        for (const b of buildings) {
-          if (tx >= b.x - 1 && tx <= b.x + b.w && ty >= b.y - 1 && ty <= b.y + b.h + 1) return true;
-          if (Math.abs(tx - b.doorX) <= 1 && Math.abs(ty - b.doorY) <= 1) return true;
-        }
-        for (const e of entities) {
-          if (Math.abs(tx - e.x) <= 1 && Math.abs(ty - e.y) <= 1) return true;
-        }
-        return false;
-      }
-
-      for (let y = 2; y < MAP_SIZE - 2; y++) {
-        for (let x = 2; x < MAP_SIZE - 2; x++) {
-          if (isProtectedTile(x, y)) continue;
+      for (let y = 1; y < MAP_SIZE - 1; y++) {
+        for (let x = 1; x < MAP_SIZE - 1; x++) {
+          if (protectedSet.has(x + "," + y)) continue;
           const hash = ((x * 73856093) ^ (y * 19349663)) >>> 0;
-          if (hash % 19 === 0) {
+          if (hash % 18 === 0) {
             trees.push({ x, y, scale: 0.85 + (hash % 4) * 0.08 });
             treeSet.add(x + "," + y);
           }
         }
+      }
+
+      function getTownAtTile(tx, ty) {
+        const col = Math.max(0, Math.min(GRID_COLS - 1, Math.floor(tx / SECTOR_SIZE)));
+        const row = Math.max(0, Math.min(GRID_ROWS - 1, Math.floor(ty / SECTOR_SIZE)));
+        return towns[row * GRID_COLS + col] || towns[0];
+      }
+
+      function getCurrentTown() {
+        return getTownAtTile(state.x, state.y);
       }
 
       function playSfx(type) {
@@ -641,7 +831,7 @@
         box.textContent = msg;
         box.classList.add("show");
         clearTimeout(showToast._timer);
-        showToast._timer = setTimeout(() => box.classList.remove("show"), 2000);
+        showToast._timer = setTimeout(() => box.classList.remove("show"), 2200);
       }
 
       function loadUsers() {
@@ -672,7 +862,11 @@
             atk: state.atk,
             gold: state.gold,
             wins: state.wins,
-            hasFlameSlash: state.hasFlameSlash
+            unlockedTown: state.unlockedTown,
+            hasFlameSlash: state.hasFlameSlash,
+            hasSkySlash: state.hasSkySlash,
+            hasGodThunder: state.hasGodThunder,
+            hasGenesisBlade: state.hasGenesisBlade
           };
           saveUsers(users);
         }
@@ -682,8 +876,8 @@
         state = {
           user: username,
           isGuest: isGuest,
-          x: savedProgress && typeof savedProgress.x === "number" ? savedProgress.x : 16,
-          y: savedProgress && typeof savedProgress.y === "number" ? savedProgress.y : 16,
+          x: savedProgress && typeof savedProgress.x === "number" ? savedProgress.x : 13,
+          y: savedProgress && typeof savedProgress.y === "number" ? savedProgress.y : 15,
           hp: savedProgress && typeof savedProgress.hp === "number" ? savedProgress.hp : 100,
           maxHp: savedProgress && typeof savedProgress.maxHp === "number" ? savedProgress.maxHp : 100,
           mp: savedProgress && typeof savedProgress.mp === "number" ? savedProgress.mp : 50,
@@ -691,7 +885,11 @@
           atk: savedProgress && typeof savedProgress.atk === "number" ? savedProgress.atk : 22,
           gold: savedProgress && typeof savedProgress.gold === "number" ? savedProgress.gold : 200,
           wins: savedProgress && typeof savedProgress.wins === "number" ? savedProgress.wins : 0,
+          unlockedTown: savedProgress && typeof savedProgress.unlockedTown === "number" ? Math.max(1, Math.min(100, savedProgress.unlockedTown)) : 1,
           hasFlameSlash: Boolean(savedProgress && savedProgress.hasFlameSlash),
+          hasSkySlash: Boolean(savedProgress && savedProgress.hasSkySlash),
+          hasGodThunder: Boolean(savedProgress && savedProgress.hasGodThunder),
+          hasGenesisBlade: Boolean(savedProgress && savedProgress.hasGenesisBlade),
           inBattle: false,
           isVictoryPause: false,
           enemy: null,
@@ -703,11 +901,13 @@
         updateHud();
         resizeCanvas();
         playSfx("click");
-        showToast(username + "님, 환영합니다!");
+        showToast(username + "님, 1반 마을에서 시작합니다! 수호대장을 이겨 다음 반으로 넘어가세요.");
       }
 
       function updateHud() {
+        const town = getCurrentTown();
         document.getElementById("hudUser").textContent = "플레이어: " + (state.user || "게스트");
+        document.getElementById("hudTown").textContent = "현재 위치: " + town.name + " (해금: " + state.unlockedTown + "반)";
         document.getElementById("hudHp").textContent = "HP: " + state.hp + "/" + state.maxHp;
         document.getElementById("hudMp").textContent = "MP: " + state.mp + "/" + state.maxMp;
         document.getElementById("hudGold").textContent = "골드: " + state.gold + "G";
@@ -729,13 +929,30 @@
         if (state.inBattle || state.isVictoryPause) return;
         if (document.getElementById("shopModal").classList.contains("open")) return;
 
+        const prevTown = getCurrentTown();
         const nx = state.x + dx;
         const ny = state.y + dy;
         if (isBlockedTile(nx, ny)) return;
 
+        const targetTown = getTownAtTile(nx, ny);
+        if (targetTown.num > state.unlockedTown) {
+          showToast("먼저 " + prevTown.num + "반 수호대장을 이겨야 " + targetTown.name + "으로 넘어갈 수 있습니다!");
+          return;
+        }
+
         state.x = nx;
         state.y = ny;
         playSfx("click");
+
+        if (targetTown.num !== prevTown.num) {
+          const godInfo = GOD_SKILLS_BY_TOWN[targetTown.num];
+          if (godInfo) {
+            showToast(targetTown.name + " 도착! 신등급 스킬 [" + godInfo.name + "] 획득 가능!");
+          } else {
+            showToast(targetTown.name + "에 도착했습니다!");
+          }
+        }
+        updateHud();
 
         const hitEntity = entities.find(e => e.x === state.x && e.y === state.y);
         if (hitEntity) {
@@ -743,6 +960,67 @@
           return;
         }
         persistProgress();
+      }
+
+      function warpToTown(classNum) {
+        const targetNum = Math.max(1, Math.min(100, Number(classNum) || 1));
+        if (targetNum > state.unlockedTown) {
+          showToast(targetNum + "반 마을은 아직 잠겨 있습니다! " + state.unlockedTown + "반 수호대장을 먼저 이기세요.");
+          return;
+        }
+        const t = towns[targetNum - 1];
+        state.x = t.spawnX;
+        state.y = t.spawnY;
+        closeModal();
+        updateHud();
+        persistProgress();
+        playSfx("click");
+        const godInfo = GOD_SKILLS_BY_TOWN[t.num];
+        if (godInfo) {
+          showToast(t.name + " 이동! 신등급 스킬 [" + godInfo.name + "] 획득 가능!");
+        } else {
+          showToast(t.name + "으로 이동했습니다!");
+        }
+      }
+
+      function openTownWarp() {
+        const modal = document.getElementById("shopModal");
+        const title = document.getElementById("modalTitle");
+        const desc = document.getElementById("modalDesc");
+        const extra = document.getElementById("modalExtra");
+        const list = document.getElementById("modalItems");
+
+        title.textContent = "마을 이동 (해금된 반: 1반 ~ " + state.unlockedTown + "반)";
+        desc.textContent = "각 반의 수호대장을 이기면 다음 반이 열립니다. (🔒는 미해금 마을)";
+        list.innerHTML = "";
+
+        extra.innerHTML = `
+          <div style="display:flex;gap:8px;margin-bottom:12px;">
+            <input id="warpInput" class="field-input" type="number" min="1" max="100" placeholder="1 ~ ${state.unlockedTown} 입력" />
+            <button id="warpGoBtn" class="btn-primary" type="button" style="white-space:nowrap;">이동</button>
+          </div>
+          <div class="town-grid" id="townGridBox"></div>
+        `;
+
+        document.getElementById("warpGoBtn").onclick = () => {
+          const val = document.getElementById("warpInput").value;
+          warpToTown(val);
+        };
+
+        const grid = document.getElementById("townGridBox");
+        for (let i = 1; i <= 100; i++) {
+          const isUnlocked = i <= state.unlockedTown;
+          const chip = document.createElement("button");
+          chip.type = "button";
+          chip.className =
+            "town-chip" +
+            (!isUnlocked ? " locked" : (GOD_SKILLS_BY_TOWN[i] ? " god-town" : ""));
+          chip.textContent = i + "반" + (!isUnlocked ? "🔒" : (GOD_SKILLS_BY_TOWN[i] ? "★" : ""));
+          chip.onclick = () => warpToTown(i);
+          grid.appendChild(chip);
+        }
+
+        modal.classList.add("open");
       }
 
       function interact() {
@@ -765,31 +1043,84 @@
           }
         }
 
-        showToast("근처에 문이나 상대가 없습니다.");
+        showToast("근처에 건물 문이나 대결 상대가 없습니다.");
+      }
+
+      function appendGodSkillRowIfAvailable(list, classNum) {
+        const god = GOD_SKILLS_BY_TOWN[classNum];
+        if (!god) return;
+
+        const alreadyLearned = Boolean(state[god.key]);
+        const row = document.createElement("div");
+        row.className = "item-row god-skill";
+        const info = document.createElement("div");
+        info.innerHTML =
+          "<strong>[신등급] " + god.name + (alreadyLearned ? " (습득 완료)" : "") + "</strong>" +
+          "<div style='font-size:12px;color:#78350f'>" + god.desc + " · 가격: " + god.cost + "G</div>";
+
+        const btn = document.createElement("button");
+        btn.className = "btn-primary";
+        btn.textContent = alreadyLearned ? "보유 중" : "획득하기";
+        btn.disabled = alreadyLearned;
+        btn.onclick = () => {
+          if (state[god.key]) {
+            showToast("이미 획득한 신등급 스킬입니다.");
+            return;
+          }
+          if (state.gold < god.cost) {
+            showToast("골드가 부족합니다! (필요: " + god.cost + "G)");
+            return;
+          }
+          state.gold -= god.cost;
+          state[god.key] = true;
+          updateHud();
+          persistProgress();
+          playSfx("win");
+          showToast("신등급 스킬 [" + god.name + "] 획득!");
+          btn.textContent = "보유 중";
+          btn.disabled = true;
+          info.innerHTML =
+            "<strong>[신등급] " + god.name + " (습득 완료)</strong>" +
+            "<div style='font-size:12px;color:#78350f'>" + god.desc + " · 가격: " + god.cost + "G</div>";
+        };
+
+        row.appendChild(info);
+        row.appendChild(btn);
+        list.appendChild(row);
       }
 
       function openBuildingModal(building) {
         const modal = document.getElementById("shopModal");
         const title = document.getElementById("modalTitle");
         const desc = document.getElementById("modalDesc");
+        const extra = document.getElementById("modalExtra");
         const list = document.getElementById("modalItems");
+        extra.innerHTML = "";
         list.innerHTML = "";
 
         title.textContent = building.name;
-        if (building.id === "store") {
-          desc.textContent = "보유 골드: " + state.gold + "G · 체력/마나 포션과 장비를 구매할 수 있습니다.";
-          addShopItem(list, "활력 포션 (HP +50, MP +25)", 40, () => {
-            state.hp = Math.min(state.maxHp, state.hp + 50);
-            state.mp = Math.min(state.maxMp, state.mp + 25);
+        if (building.type === "store") {
+          desc.textContent = "보유 골드: " + state.gold + "G · 체력/마나 회복과 무기 강화를 할 수 있습니다.";
+          addShopItem(list, "활력 포션 (HP +80, MP +40)", 40, () => {
+            state.hp = Math.min(state.maxHp, state.hp + 80);
+            state.mp = Math.min(state.maxMp, state.mp + 40);
             showToast("HP와 MP가 회복되었습니다!");
           });
-          addShopItem(list, "강철 검 (공격력 +8)", 120, () => {
-            state.atk += 8;
-            showToast("공격력이 8 증가했습니다!");
+          addShopItem(list, "무기 강화 (공격력 +15)", 120, () => {
+            state.atk += 15;
+            showToast("공격력이 15 증가했습니다!");
           });
-        } else if (building.id === "skill_shop") {
+          addShopItem(list, "체력·마나 단련 (최대 HP +40, 최대 MP +20)", 150, () => {
+            state.maxHp += 40;
+            state.hp += 40;
+            state.maxMp += 20;
+            state.mp += 20;
+            showToast("최대 HP와 MP가 증가했습니다!");
+          });
+          appendGodSkillRowIfAvailable(list, building.classNum);
+        } else if (building.type === "skill_shop") {
           desc.textContent = "보유 골드: " + state.gold + "G · 전투에서 쓸 수 있는 스킬을 배웁니다.";
-          addShopItem(list, state.hasFlameSlash ? "화염 베기 (습득 완료)" : "화염 베기 스킬 (MP 15 소모, 강한 피해)", 100, () => {
+          addShopItem(list, state.hasFlameSlash ? "화염 베기 (습득 완료)" : "화염 베기 스킬 (MP 15 소모, 1.8배 피해)", 100, () => {
             if (state.hasFlameSlash) {
               showToast("이미 배운 스킬입니다.");
               return false;
@@ -797,17 +1128,20 @@
             state.hasFlameSlash = true;
             showToast("화염 베기 스킬을 배웠습니다!");
           });
+          appendGodSkillRowIfAvailable(list, building.classNum);
         } else {
-          desc.textContent = "왕국 정문 앞에는 근위대장과 총사령관이 대기 중입니다. 언제든 대결을 신청하세요!";
+          desc.textContent = building.classNum + "반 왕국 성문입니다. 수호대장을 이겨야 다음 반으로 넘어갈 수 있습니다!";
+          appendGodSkillRowIfAvailable(list, building.classNum);
+          const guardian = entities.find(e => e.classNum === building.classNum && e.isGuardian) || entities[0];
           const row = document.createElement("div");
           row.className = "item-row";
-          row.innerHTML = "<div><strong>총사령관 레온과 즉시 대결</strong><div style='font-size:12px;color:#526982'>승리 시 HP/MP 전체 회복 + 130G</div></div>";
+          row.innerHTML = "<div><strong>" + guardian.name + "과 대결</strong><div style='font-size:12px;color:#526982'>승리 시 다음 반 해금 + HP/MP 전체 회복 + " + guardian.rewardGold + "G</div></div>";
           const btn = document.createElement("button");
           btn.className = "btn-primary";
           btn.textContent = "대결하기";
           btn.onclick = () => {
             closeModal();
-            startBattle(entities[1]);
+            startBattle(guardian);
           };
           row.appendChild(btn);
           list.appendChild(row);
@@ -854,7 +1188,9 @@
           hp: targetEntity.maxHp,
           maxHp: targetEntity.maxHp,
           atk: targetEntity.atk,
-          rewardGold: targetEntity.rewardGold
+          rewardGold: targetEntity.rewardGold,
+          isGuardian: Boolean(targetEntity.isGuardian),
+          classNum: targetEntity.classNum
         };
 
         document.getElementById("battleOverlay").classList.add("active");
@@ -893,6 +1229,22 @@
           btns.appendChild(skillBtn);
         }
 
+        const godSkillList = [
+          { flag: state.hasSkySlash, type: "sky", label: "★ 천공 신참 (MP 25)", mp: 25 },
+          { flag: state.hasGodThunder, type: "thunder", label: "★ 멸신 뇌격 (MP 35)", mp: 35 },
+          { flag: state.hasGenesisBlade, type: "genesis", label: "★ 창세 신멸검 (MP 45)", mp: 45 }
+        ];
+
+        for (const gs of godSkillList) {
+          if (!gs.flag) continue;
+          const gBtn = document.createElement("button");
+          gBtn.className = "skill-btn god";
+          gBtn.textContent = gs.label;
+          gBtn.disabled = !state.playerTurn || state.mp < gs.mp;
+          gBtn.onclick = () => handlePlayerAction(gs.type);
+          btns.appendChild(gBtn);
+        }
+
         const runBtn = document.createElement("button");
         runBtn.className = "skill-btn run";
         runBtn.textContent = "후퇴하기";
@@ -915,8 +1267,20 @@
         let msg = "";
         if (type === "flame") {
           state.mp = Math.max(0, state.mp - 15);
-          dmg = Math.round(state.atk * 1.75);
+          dmg = Math.round(state.atk * 1.8);
           msg = "화염 베기로 " + dmg + " 피해를 입혔습니다!";
+        } else if (type === "sky") {
+          state.mp = Math.max(0, state.mp - 25);
+          dmg = Math.round(state.atk * 2.4);
+          msg = "[신등급] 천공 신참 발동! " + dmg + "의 막대한 피해를 입혔습니다!";
+        } else if (type === "thunder") {
+          state.mp = Math.max(0, state.mp - 35);
+          dmg = Math.round(state.atk * 3.1);
+          msg = "[신등급] 멸신 뇌격 작렬! " + dmg + "의 초월 피해를 입혔습니다!";
+        } else if (type === "genesis") {
+          state.mp = Math.max(0, state.mp - 45);
+          dmg = Math.round(state.atk * 4.0);
+          msg = "[신등급] 창세 신멸검 폭발! " + dmg + "의 신성 피해를 입혔습니다!";
         } else {
           msg = "기본 공격으로 " + dmg + " 피해를 입혔습니다!";
         }
@@ -938,12 +1302,15 @@
           updateHud();
 
           if (state.hp <= 0) {
+            const town = getCurrentTown();
+            state.x = town.spawnX;
+            state.y = town.spawnY;
             state.hp = Math.max(20, Math.round(state.maxHp * 0.5));
             state.inBattle = false;
             state.enemy = null;
             document.getElementById("battleOverlay").classList.remove("active");
             updateHud();
-            showToast("체력이 소진되어 마을 근처에서 정신을 차렸습니다.");
+            showToast(town.name + " 광장에서 정신을 차렸습니다.");
             return;
           }
 
@@ -954,6 +1321,15 @@
 
       function handleVictory() {
         const reward = state.enemy ? state.enemy.rewardGold : 50;
+        const defeatedGuardian = state.enemy && state.enemy.isGuardian;
+        const defeatedClass = state.enemy ? state.enemy.classNum : 1;
+
+        let unlockMsg = "";
+        if (defeatedGuardian && defeatedClass >= state.unlockedTown && defeatedClass < 100) {
+          state.unlockedTown = defeatedClass + 1;
+          unlockMsg = " · " + state.unlockedTown + "반 마을 해금!";
+        }
+
         state.gold += reward;
         state.wins += 1;
 
@@ -971,7 +1347,7 @@
         document.getElementById("battleOverlay").classList.remove("active");
         const vic = document.getElementById("victoryScreen");
         document.getElementById("victorySub").textContent =
-          "+" + reward + "G 획득 · HP/MP가 모두 회복되었습니다! 2초 뒤 플레이 화면으로 돌아갑니다.";
+          "+" + reward + "G 획득" + unlockMsg + " · HP/MP가 모두 회복되었습니다! 2초 뒤 플레이 화면으로 돌아갑니다.";
         vic.classList.add("show");
 
         setTimeout(() => {
@@ -995,36 +1371,71 @@
         if (!canvas.width || !canvas.height) return;
         ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-        ctx.fillStyle = "#93d98d";
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-
         const camX = state.x * TILE_SIZE - canvas.width / 2 + TILE_SIZE / 2;
         const camY = state.y * TILE_SIZE - canvas.height / 2 + TILE_SIZE / 2;
+
+        const startX = Math.max(0, Math.floor(camX / TILE_SIZE));
+        const endX = Math.min(MAP_SIZE - 1, Math.ceil((camX + canvas.width) / TILE_SIZE));
+        const startY = Math.max(0, Math.floor(camY / TILE_SIZE));
+        const endY = Math.min(MAP_SIZE - 1, Math.ceil((camY + canvas.height) / TILE_SIZE));
 
         ctx.save();
         ctx.translate(-Math.round(camX), -Math.round(camY));
 
-        ctx.strokeStyle = "rgba(255, 255, 255, 0.22)";
-        ctx.lineWidth = 1;
-        const startX = Math.max(0, Math.floor(camX / TILE_SIZE));
-        const endX = Math.min(MAP_SIZE, Math.ceil((camX + canvas.width) / TILE_SIZE));
-        const startY = Math.max(0, Math.floor(camY / TILE_SIZE));
-        const endY = Math.min(MAP_SIZE, Math.ceil((camY + canvas.height) / TILE_SIZE));
+        const minCol = Math.floor(startX / SECTOR_SIZE);
+        const maxCol = Math.floor(endX / SECTOR_SIZE);
+        const minRow = Math.floor(startY / SECTOR_SIZE);
+        const maxRow = Math.floor(endY / SECTOR_SIZE);
 
-        for (let gx = startX; gx <= endX; gx++) {
+        for (let r = minRow; r <= maxRow; r++) {
+          for (let c = minCol; c <= maxCol; c++) {
+            const t = towns[r * GRID_COLS + c];
+            if (!t) continue;
+            const isUnlocked = t.num <= state.unlockedTown;
+            ctx.fillStyle = isUnlocked ? t.bgColor : "#cbd5e1";
+            ctx.fillRect(t.ox * TILE_SIZE, t.oy * TILE_SIZE, SECTOR_SIZE * TILE_SIZE, SECTOR_SIZE * TILE_SIZE);
+
+            ctx.strokeStyle = !isUnlocked
+              ? "rgba(71, 85, 105, 0.55)"
+              : (t.isGodTown ? "rgba(217, 119, 6, 0.75)" : "rgba(20, 60, 40, 0.35)");
+            ctx.lineWidth = t.isGodTown ? 4 : 3;
+            ctx.strokeRect(t.ox * TILE_SIZE, t.oy * TILE_SIZE, SECTOR_SIZE * TILE_SIZE, SECTOR_SIZE * TILE_SIZE);
+
+            const signX = (t.ox + 13) * TILE_SIZE;
+            const signY = (t.oy + 2) * TILE_SIZE;
+            const label = !isUnlocked
+              ? t.name + " 🔒"
+              : (t.isGodTown ? t.name + " ★신등급" : t.name);
+            ctx.fillStyle = !isUnlocked ? "#e2e8f0" : (t.isGodTown ? "#fef3c7" : "rgba(255, 255, 255, 0.9)");
+            ctx.fillRect(signX - 78, signY - 16, 156, 30);
+            ctx.strokeStyle = !isUnlocked ? "#64748b" : (t.isGodTown ? "#d97706" : "#1c4a75");
+            ctx.lineWidth = 2;
+            ctx.strokeRect(signX - 78, signY - 16, 156, 30);
+            ctx.fillStyle = !isUnlocked ? "#475569" : (t.isGodTown ? "#92400e" : "#10243e");
+            ctx.font = "bold 13px sans-serif";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillText(label, signX, signY);
+          }
+        }
+
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.18)";
+        ctx.lineWidth = 1;
+        for (let gx = startX; gx <= endX + 1; gx++) {
           ctx.beginPath();
           ctx.moveTo(gx * TILE_SIZE, startY * TILE_SIZE);
-          ctx.lineTo(gx * TILE_SIZE, endY * TILE_SIZE);
+          ctx.lineTo(gx * TILE_SIZE, (endY + 1) * TILE_SIZE);
           ctx.stroke();
         }
-        for (let gy = startY; gy <= endY; gy++) {
+        for (let gy = startY; gy <= endY + 1; gy++) {
           ctx.beginPath();
           ctx.moveTo(startX * TILE_SIZE, gy * TILE_SIZE);
-          ctx.lineTo(endX * TILE_SIZE, gy * TILE_SIZE);
+          ctx.lineTo((endX + 1) * TILE_SIZE, gy * TILE_SIZE);
           ctx.stroke();
         }
 
         for (const b of buildings) {
+          if (b.x + b.w < startX || b.x > endX || b.y + b.h + 1 < startY || b.y > endY) continue;
           ctx.fillStyle = b.color;
           ctx.fillRect(b.x * TILE_SIZE, b.y * TILE_SIZE, b.w * TILE_SIZE, b.h * TILE_SIZE);
           ctx.strokeStyle = "#1c3552";
@@ -1032,11 +1443,12 @@
           ctx.strokeRect(b.x * TILE_SIZE, b.y * TILE_SIZE, b.w * TILE_SIZE, b.h * TILE_SIZE);
 
           ctx.fillStyle = "#10243e";
-          ctx.font = "bold 14px sans-serif";
+          ctx.font = "bold 13px sans-serif";
           ctx.textAlign = "center";
-          ctx.fillText(b.name, (b.x + b.w / 2) * TILE_SIZE, (b.y + b.h / 2 + 5) * TILE_SIZE);
+          ctx.textBaseline = "middle";
+          ctx.fillText(b.name, (b.x + b.w / 2) * TILE_SIZE, (b.y + b.h / 2) * TILE_SIZE);
 
-          ctx.fillStyle = "rgba(255, 214, 10, 0.72)";
+          ctx.fillStyle = "rgba(255, 214, 10, 0.8)";
           ctx.fillRect(b.doorX * TILE_SIZE + 6, b.doorY * TILE_SIZE + 6, TILE_SIZE - 12, TILE_SIZE - 12);
         }
 
@@ -1061,6 +1473,7 @@
         }
 
         for (const e of entities) {
+          if (e.x < startX - 1 || e.x > endX + 1 || e.y < startY - 1 || e.y > endY + 1) continue;
           const ex = e.x * TILE_SIZE + TILE_SIZE / 2;
           const ey = e.y * TILE_SIZE + TILE_SIZE / 2;
           ctx.font = "26px sans-serif";
@@ -1153,9 +1566,12 @@
         },
         openQuickBattle() {
           if (!state.inBattle && !state.isVictoryPause) {
-            startBattle(entities[0]);
+            const town = getCurrentTown();
+            const target = entities.find(e => e.classNum === town.num && e.isGuardian) || entities[0];
+            startBattle(target);
           }
         },
+        openTownWarp,
         closeModal
       };
 
